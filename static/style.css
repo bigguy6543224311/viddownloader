@@ -130,3 +130,23 @@ footer{display:flex;justify-content:space-between;gap:14px;color:#71798a;font-si
 .transfer-bar.transfer-error{background:#ff7777}
 .transfer-stats{color:#858fa1;font-variant-numeric:tabular-nums}
 @media(max-width:600px){.transfer-panel{left:10px;bottom:10px;width:min(340px,calc(100vw - 20px))}}
+
+
+.reposter-panel{max-width:720px;margin:22px auto 0;padding:25px;text-align:left;border:1px solid rgba(182,243,106,.23);border-radius:22px;background:linear-gradient(145deg,rgba(24,28,39,.97),rgba(14,17,24,.98));box-shadow:0 20px 60px rgba(0,0,0,.28)}
+.reposter-kicker{color:var(--accent);font-size:9px;letter-spacing:2px;font-weight:800}
+.reposter-panel h2{font:800 27px 'Manrope';letter-spacing:-1px;margin:8px 0}
+.reposter-intro{color:var(--muted);font-size:12px;line-height:1.6;margin:0 0 22px}
+.reposter-panel textarea{display:block;width:100%;resize:vertical;min-height:92px;background:#0a0c12;border:1px solid #303746;border-radius:12px;padding:13px;color:var(--text);font:13px/1.55 'DM Sans';outline:none}
+.reposter-panel textarea:focus{border-color:rgba(182,243,106,.7);box-shadow:0 0 0 3px rgba(182,243,106,.08)}
+.reposter-actions{display:flex;gap:10px;margin:11px 0 20px;flex-wrap:wrap}
+.secondary-action{border:1px solid #3a414f;border-radius:10px;background:#202532;color:#e2e6ee;padding:11px 14px;font-size:10px;font-weight:800;letter-spacing:.8px;cursor:pointer}
+.secondary-action:hover{border-color:var(--accent);color:var(--accent-2)}
+.secondary-action:disabled,.publish-x-btn:disabled{opacity:.55;cursor:wait}
+.caption-count{text-align:right;color:var(--muted);font-size:10px;margin:7px 2px 15px;font-variant-numeric:tabular-nums}
+.rights-check{display:flex;align-items:center;gap:9px;margin:14px 0 16px;color:#c4cbd7;font-size:11px;letter-spacing:0;font-weight:500}
+.rights-check input{width:16px;height:16px;accent-color:var(--accent)}
+.publish-x-btn{width:100%;border:0;border-radius:12px;background:var(--accent);color:#14190e;padding:15px;font-size:11px;font-weight:900;letter-spacing:1px;cursor:pointer}
+.publish-x-btn:hover{filter:brightness(1.05)}
+.reposter-status{margin-top:13px;text-align:center;color:#aab2c1;font-size:11px;line-height:1.5}
+.x-post-link{display:block;margin-top:10px;text-align:center;color:var(--accent-2);font-size:11px;font-weight:800;text-decoration:none}
+@media(max-width:600px){.reposter-panel{padding:19px 16px}.reposter-actions>*{flex:1}}

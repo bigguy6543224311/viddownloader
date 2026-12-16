@@ -8,6 +8,7 @@ const progressEl = document.getElementById("progress");
 const saveLink = document.getElementById("saveLink");
 const copyTitleBtn = document.getElementById("copyTitleBtn");
 let completedVideoTitle = "";
+let currentDownloadJobId = null;
 const transferPanel = document.getElementById("transferPanel");
 const transferEmpty = document.getElementById("transferEmpty");
 const transferDetails = document.getElementById("transferDetails");
@@ -17,6 +18,13 @@ const transferPercent = document.getElementById("transferPercent");
 const transferBar = document.getElementById("transferBar");
 const transferSpeed = document.getElementById("transferSpeed");
 const transferEta = document.getElementById("transferEta");
+const reposterPanel = document.getElementById("reposterPanel");
+const originalCaptionEl = document.getElementById("originalCaption");
+const postCaptionEl = document.getElementById("postCaption");
+const reposterStatus = document.getElementById("reposterStatus");
+const captionCount = document.getElementById("captionCount");
+const rewriteCaptionBtn = document.getElementById("rewriteCaptionBtn");
+const publishXBtn = document.getElementById("publishXBtn");
 document.getElementById("transferClose").addEventListener("click", () => { transferPanel.hidden = true; });
 function formatBytes(value) {
   if (value === null || value === undefined || !Number.isFinite(Number(value)) || Number(value) <= 0) return "—";
@@ -271,6 +279,13 @@ downloadBtn.addEventListener("click", async () => {
         if (job.status === "done") {
           progressEl.style.width = "100%";
           completedVideoTitle = (job.title || "").trim();
+          currentDownloadJobId = jobId;
+          originalCaptionEl.value = job.original_caption || "";
+          postCaptionEl.value = "";
+          captionCount.textContent = "0";
+          reposterStatus.textContent = job.original_caption ? "Original caption extracted. Generate an alternate or use the original." : "No source caption was found. Write one manually.";
+          reposterPanel.hidden = false;
+          document.getElementById("xPostLink").hidden = true;
           copyTitleBtn.hidden = !completedVideoTitle;
           saveLink.href = `${apiBase}/api/file/${jobId}`;
           saveLink.textContent = "↓ DOWNLOAD";
@@ -293,4 +308,66 @@ downloadBtn.addEventListener("click", async () => {
     statusEl.textContent = err.message || "Could not start cloud download.";
     downloadBtn.disabled = false;
   }
+});
+
+// SONI Auto-Reposter: manual review and explicit publishing only.
+function setCaption(value) {
+  postCaptionEl.value = (value || "").slice(0, 280);
+  captionCount.textContent = String(postCaptionEl.value.length);
+}
+document.getElementById("useOriginalBtn").addEventListener("click", () => {
+  setCaption(originalCaptionEl.value);
+  reposterStatus.textContent = "Original caption selected. Review it before publishing.";
+});
+postCaptionEl.addEventListener("input", () => {
+  captionCount.textContent = String(postCaptionEl.value.length);
+});
+rewriteCaptionBtn.addEventListener("click", async () => {
+  const original = originalCaptionEl.value.trim();
+  if (!original) { reposterStatus.textContent = "No original caption is available to rewrite."; return; }
+  rewriteCaptionBtn.disabled = true;
+  reposterStatus.textContent = "Generating an alternate caption…";
+  try {
+    const response = await fetch("/api/reposter/rewrite", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({caption: original})
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Caption generation failed.");
+    setCaption(data.rewritten_caption);
+    reposterStatus.textContent = "AI version generated. Check the wording before publishing.";
+  } catch (error) {
+    reposterStatus.textContent = error.message || "Could not generate an alternate caption.";
+  } finally { rewriteCaptionBtn.disabled = false; }
+});
+publishXBtn.addEventListener("click", async () => {
+  if (!currentDownloadJobId) { reposterStatus.textContent = "Download a video first."; return; }
+  const caption = postCaptionEl.value.trim();
+  if (!caption) { reposterStatus.textContent = "Choose or write a caption first."; return; }
+  if (!document.getElementById("rightsConfirmed").checked) {
+    reposterStatus.textContent = "Confirm that you own the video or have permission to repost it.";
+    return;
+  }
+  publishXBtn.disabled = true;
+  reposterStatus.textContent = "Uploading video to X. Large videos can take a while…";
+  try {
+    const response = await fetch("/api/reposter/publish", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({
+        job_id: currentDownloadJobId,
+        caption: caption,
+        rights_confirmed: true
+      })
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "X publishing failed.");
+    reposterStatus.textContent = "Published successfully.";
+    const link = document.getElementById("xPostLink");
+    link.href = data.post_url;
+    link.hidden = false;
+  } catch (error) {
+    reposterStatus.textContent = error.message || "X publishing failed.";
+  } finally { publishXBtn.disabled = false; }
 });
