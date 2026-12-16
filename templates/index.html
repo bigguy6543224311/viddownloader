@@ -55,6 +55,25 @@
         <a id="saveLink" class="save-link" hidden>↓ DOWNLOAD</a>
         <button id="copyTitleBtn" class="copy-title-btn" type="button" hidden>▢ COPY CAPTION</button>
       </div>
+
+      <section id="reposterPanel" class="reposter-panel" hidden aria-live="polite">
+        <div class="reposter-kicker">SONI AUTO-REPOSTER</div>
+        <h2>Ready for X</h2>
+        <p class="reposter-intro">Review the source caption, generate an alternate, then choose what to publish.</p>
+        <label for="originalCaption">ORIGINAL CAPTION</label>
+        <textarea id="originalCaption" rows="5" readonly></textarea>
+        <div class="reposter-actions">
+          <button id="useOriginalBtn" type="button" class="secondary-action">USE ORIGINAL</button>
+          <button id="rewriteCaptionBtn" type="button" class="secondary-action">GENERATE AI VERSION</button>
+        </div>
+        <label for="postCaption">CAPTION TO PUBLISH · MAX 280 CHARACTERS</label>
+        <textarea id="postCaption" rows="4" maxlength="280" placeholder="Choose a caption above or write your own..."></textarea>
+        <div class="caption-count"><span id="captionCount">0</span>/280</div>
+        <label class="rights-check"><input id="rightsConfirmed" type="checkbox"> I own this video or have permission to repost it.</label>
+        <button id="publishXBtn" type="button" class="publish-x-btn">POST VIDEO TO X</button>
+        <div id="reposterStatus" class="reposter-status" role="status">Your video stays here until you publish it.</div>
+        <a id="xPostLink" class="x-post-link" target="_blank" rel="noopener noreferrer" hidden>OPEN POST ON X ↗</a>
+      </section>
       <div class="install-area">
         <button id="installAppBtn" class="install-app-btn" type="button">↓ INSTALL VIDEO DOWNLOADER</button>
         <p id="installHelp" class="install-help" hidden aria-live="polite"></p>
