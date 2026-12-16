@@ -167,6 +167,9 @@ def run_download(job_id, url, media_type, quality):
                 "message": "Ready! Your file is saved in the downloads folder.",
                 "filename": filename.name,
                 "title": info.get("title") or filename.stem,
+                "original_caption": info.get("description") or "",
+                "source_url": info.get("webpage_url") or url,
+                "uploader": info.get("uploader") or info.get("channel") or "",
                 "path": str(filename),
                 "progress": 100,
                 "speed": 0,
@@ -256,6 +259,91 @@ def get_file(job_id):
         as_attachment=True,
         download_name=Path(path).name
     )
+
+
+@app.route("/api/reposter/config")
+def reposter_config():
+    import os
+    return jsonify({
+        "x_configured": all(os.environ.get(key) for key in (
+            "X_API_KEY", "X_API_SECRET", "X_ACCESS_TOKEN", "X_ACCESS_TOKEN_SECRET"
+        )),
+        "ai_configured": bool(os.environ.get("OPENAI_API_KEY")),
+    })
+
+
+@app.route("/api/reposter/rewrite", methods=["POST"])
+def reposter_rewrite():
+    import json
+    import os
+    from urllib.request import Request, urlopen
+    data = request.get_json(silent=True) or {}
+    caption = (data.get("caption") or "").strip()
+    if not caption:
+        return jsonify(error="There is no original caption to rewrite."), 400
+    api_key = os.environ.get("OPENAI_API_KEY")
+    if not api_key:
+        return jsonify(error="AI rewriting is not configured yet. Add OPENAI_API_KEY to your server environment."), 503
+    payload = {
+        "model": os.environ.get("OPENAI_MODEL", "gpt-4.1-mini"),
+        "messages": [
+            {"role": "system", "content": "Rewrite social video captions into a fresh, natural X post. Preserve the original meaning and factual claims. Do not invent details, hashtags, credits, or calls to action. Return only the rewritten caption, without quotation marks."},
+            {"role": "user", "content": caption[:12000]}
+        ],
+        "temperature": 0.7
+    }
+    req = Request(
+        "https://api.openai.com/v1/chat/completions",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+        method="POST"
+    )
+    try:
+        with urlopen(req, timeout=45) as response:
+            result = json.loads(response.read().decode("utf-8"))
+        rewritten = result["choices"][0]["message"]["content"].strip()
+        return jsonify(rewritten_caption=rewritten)
+    except Exception as exc:
+        return jsonify(error=f"AI caption generation failed: {str(exc)[:250]}"), 502
+
+
+@app.route("/api/reposter/publish", methods=["POST"])
+def reposter_publish():
+    import os
+    data = request.get_json(silent=True) or {}
+    job_id = (data.get("job_id") or "").strip()
+    caption = (data.get("caption") or "").strip()
+    rights_confirmed = data.get("rights_confirmed") is True
+    if not rights_confirmed:
+        return jsonify(error="Confirm that you own this video or have permission to repost it."), 400
+    if not job_id or not caption:
+        return jsonify(error="A completed download and a caption are required."), 400
+    if len(caption) > 280:
+        return jsonify(error="X post text must be 280 characters or fewer."), 400
+    with jobs_lock:
+        job = jobs.get(job_id)
+        if not job or job.get("status") != "done" or not job.get("path"):
+            return jsonify(error="The downloaded video is not ready."), 404
+        video_path = Path(job["path"]).resolve()
+    if not video_path.is_file() or DOWNLOAD_DIR.resolve() not in video_path.parents:
+        return jsonify(error="The downloaded video file is unavailable."), 404
+    keys = ("X_API_KEY", "X_API_SECRET", "X_ACCESS_TOKEN", "X_ACCESS_TOKEN_SECRET")
+    if not all(os.environ.get(key) for key in keys):
+        return jsonify(error="X publishing is not configured. Add the four X API credentials to your server environment."), 503
+    try:
+        import tweepy
+        auth = tweepy.OAuth1UserHandler(
+            os.environ["X_API_KEY"],
+            os.environ["X_API_SECRET"],
+            os.environ["X_ACCESS_TOKEN"],
+            os.environ["X_ACCESS_TOKEN_SECRET"]
+        )
+        api = tweepy.API(auth, wait_on_rate_limit=True)
+        media = api.media_upload(filename=str(video_path), chunked=True)
+        post = api.update_status(status=caption, media_ids=[media.media_id])
+        return jsonify(success=True, post_id=str(post.id), post_url=f"https://x.com/i/web/status/{post.id}")
+    except Exception as exc:
+        return jsonify(error=f"X upload failed: {str(exc)[:350]}"), 502
 
 
 if __name__ == "__main__":
